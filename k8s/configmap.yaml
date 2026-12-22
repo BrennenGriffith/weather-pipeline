@@ -8,5 +8,3 @@ data:
   POLLING_ENABLED: "true"
   NWS_BASE_URL: "https://api.weather.gov"
   NWS_USER_AGENT: "weather-pipeline/0.2 (local learning project)"
-
-
