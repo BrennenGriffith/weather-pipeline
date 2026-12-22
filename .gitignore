@@ -11,6 +11,7 @@ build/
 # Private project coordination; never publish these files.
 /PROJECT.md
 /CODEX-HANDOFF.md
+/INTERVIEW-CHEAT-SHEET.md
 .env.*
 !.env.example
 
