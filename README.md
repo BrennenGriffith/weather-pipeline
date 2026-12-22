@@ -7,7 +7,8 @@ parses them, and serves them through a REST API built with FastAPI.
 > Current implementation: health endpoint, live NWS integration, PostgreSQL
 > persistence with periodic polling, and county filtering.
 > Docker Compose configuration and a GitHub Actions workflow are included.
-> Kubernetes is planned. Container and CI execution are pending verification.
+> Kubernetes is planned. PostgreSQL tests on Python 3.11/3.12 and the Docker Compose
+> smoke test passed in [GitHub Actions](https://github.com/BrennenGriffith/weather-pipeline/actions/runs/51115477825).
 
 ## Quick start with Docker Compose
 
