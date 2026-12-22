@@ -8,7 +8,7 @@ parses them, and serves them through a REST API built with FastAPI.
 > integration, PostgreSQL persistence with periodic polling, and county
 > filtering.
 > Docker Compose configuration and a GitHub Actions workflow are included.
-> Kubernetes is planned. PostgreSQL tests on Python 3.11/3.12 and the Docker Compose
+> Local Kubernetes (kind) deployment is included. PostgreSQL tests on Python 3.11/3.12 and the Docker Compose
 > smoke test passed in [GitHub Actions](https://github.com/BrennenGriffith/weather-pipeline/actions/runs/51115477825).
 
 ## Architecture
@@ -101,6 +101,82 @@ Optional: copy `.env.example` to `.env` and set a descriptive NWS user-agent
 with your own contact information. Compose accepts `APP_PORT`,
 `POLL_INTERVAL_SECONDS`, `POLLING_ENABLED`, `NWS_BASE_URL`, and `NWS_USER_AGENT`.
 For container logs use `docker compose logs -f app`.
+
+## Run it on local Kubernetes (kind)
+
+Requires a running Docker engine using Linux containers, kind, kubectl,
+and Bash. On Windows, Docker Desktop with its WSL2 backend and Git Bash
+were verified. From Git Bash (or a Bash terminal on Linux/macOS):
+
+```bash
+cp k8s/secret.example.yaml k8s/secret.yaml
+# Edit secret.yaml: replace BOTH password placeholders with the same random
+# URL-safe password. Keep this file private; it is excluded from Git.
+bash scripts/k8s-up.sh
+kubectl --kubeconfig k8s/.kubeconfig --context kind-weather-pipeline \
+  -n weather-pipeline port-forward --address 127.0.0.1 svc/weather-api 8000:8000
+```
+
+If port 8000 is occupied, use `18000:8000` and query port 18000 instead.
+The script creates the dedicated `weather-pipeline` kind cluster, builds
+`weather-pipeline:dev` locally, loads it into the node without pushing to a
+registry, and waits for PostgreSQL before starting the API. Re-running it
+rebuilds the image and recreates the API Pod. It uses an ignored local
+kubeconfig and an explicit context for every deployment command.
+
+The API has one replica and uses `Recreate` to avoid overlapping polling
+workers during updates; brief downtime is expected. PostgreSQL runs in a
+single StatefulSet with a 1 GiB PVC. Both Services are internal ClusterIP
+Services (the database Service is headless). `/health` is the liveness
+probe; `/ready` is the readiness probe. The application applies its schema
+at startup. First readiness requires a successful NWS fetch; if NWS is
+unavailable, rollout may time out even though the process is alive. Inspect
+the API logs, fix connectivity, and rerun the script. Do not replace the
+database password on an existing volume without also changing it in PostgreSQL.
+
+Verified on Windows 11 / Docker Desktop 4.103.0 / kind 0.33.0,
+Kubernetes 1.37.0, and kubectl 1.36.1 on 2026-12-22:
+
+```text
+weather-api Pod: 1/1 Running
+weather-db-0:    1/1 Running
+data-weather-db-0: Bound, 1Gi, RWO, storage class standard
+/health -> 200
+/ready  -> 503 before the first successful poll, then 200
+/status -> snapshot, 5 stored, 4 Actual
+/alerts -> 4 alerts
+API logs: NWS poll ok: 5 alerts stored
+```
+
+For the first readiness observation, polling was temporarily disabled and
+then the app's real NWS `poll_once()` was invoked inside the API Pod. For
+the recovery exercise, polling stayed disabled so a new immediate fetch
+could not replace the evidence: deleting only the API Pod produced a new
+ready Pod in about 2.4 seconds, with the same timestamp and full alert
+response. The database Pod and PVC were unchanged. Scheduled polling was
+then restored and a normal script rerun logged another successful fetch.
+Port-forward connections target a particular Pod: reconnect after replacement.
+
+Inspect the deployment from the repository root:
+
+```bash
+kubectl --kubeconfig k8s/.kubeconfig --context kind-weather-pipeline \
+  -n weather-pipeline get pods,svc,pvc
+kubectl --kubeconfig k8s/.kubeconfig --context kind-weather-pipeline \
+  -n weather-pipeline logs deployment/weather-api
+```
+
+This single-node learning setup has local storage, no high availability,
+and no Ingress. Data survives API Pod deletion; **deleting the kind cluster
+destroys its database volume**. For deliberate cleanup of this disposable
+cluster only (the script does not touch Docker Compose):
+
+```bash
+bash scripts/k8s-down.sh --confirm
+```
+
+The teardown guard and shell syntax were checked; cluster deletion was not
+executed during the verification above so the running demo remains available.
 
 ## Run it locally
 
