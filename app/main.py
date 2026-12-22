@@ -96,6 +96,40 @@ async def ready(request: Request):
     return {"status": "ready", "mode": "snapshot", "last_successful_fetch": last_fetch}
 
 
+@app.get("/status", tags=["health"])
+async def status(request: Request):
+    """Operational status for humans (dashboards, demos, runbooks).
+
+    Unlike /health (liveness, checks nothing) and /ready (readiness,
+    answers 200/503 only), /status shows *what the service knows*: which
+    mode it is in, when the last successful poll happened, and how many
+    alerts the snapshot holds. In live mode the snapshot fields are null —
+    there is no snapshot, and the endpoint says so instead of inventing
+    numbers.
+    """
+    repo = getattr(request.app.state, "alert_repository", None)
+    if repo is None:
+        return {
+            "status": "ok",
+            "mode": "live",
+            "last_successful_fetch": None,
+            "alerts_stored": None,
+            "alerts_actual": None,
+        }
+    try:
+        last_fetch = await asyncio.to_thread(repo.last_successful_fetch)
+        total, actual = await asyncio.to_thread(repo.snapshot_counts)
+    except psycopg.Error as exc:
+        raise HTTPException(503, "Database unavailable") from exc
+    return {
+        "status": "ok",
+        "mode": "snapshot",
+        "last_successful_fetch": last_fetch,
+        "alerts_stored": total,
+        "alerts_actual": actual,
+    }
+
+
 async def provide_alerts(
     request: Request,
     county: str | None = None,

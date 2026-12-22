@@ -188,6 +188,16 @@ class AlertRepository:
             for r in rows
         ]
 
+    def snapshot_counts(self) -> tuple[int, int]:
+        """(total stored alerts, alerts with status='Actual') in the snapshot."""
+        with self._conn_factory() as conn:
+            row = conn.execute(
+                "SELECT count(*) AS total,"
+                " count(*) FILTER (WHERE status = 'Actual') AS actual"
+                " FROM alerts"
+            ).fetchone()
+        return int(row["total"]), int(row["actual"])
+
     def last_successful_fetch(self) -> Optional[datetime]:
         with self._conn_factory() as conn:
             row = conn.execute(

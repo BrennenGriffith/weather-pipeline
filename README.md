@@ -4,8 +4,50 @@ A free, AI-assisted software engineering challenge: this service retrieves activ
 alerts from the [National Weather Service API](https://www.weather.gov/documentation/services-web-api),
 parses them, and serves them through a REST API built with FastAPI.
 
-> Current implementation: health endpoint, live NWS integration, PostgreSQL
-> persistence with periodic polling, and county filtering.
+> Current implementation: health, readiness, and status endpoints, live NWS
+> integration, PostgreSQL persistence with periodic polling, and county
+> filtering.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    NWS["National Weather Service API<br/>api.weather.gov/alerts/active?area=MD"]
+    POLLER["Poller (background task)<br/>every POLL_INTERVAL_SECONDS"]
+    DB[("PostgreSQL<br/>last successful snapshot")]
+    API["FastAPI app<br/>/alerts · /health · /ready · /status"]
+    CLIENT["Client / curl / Swagger UI"]
+
+    NWS -->|fetch + parse| POLLER
+    POLLER -->|"replace snapshot<br/>(one transaction, success only)"| DB
+    DB -->|SQL queries| API
+    CLIENT --> API
+```
+
+The write path (poller → database) and the read path (client → API →
+database) are separate: `/alerts` never calls NWS in snapshot mode, so an
+NWS outage does not interrupt reads — the last successful snapshot keeps
+being served, and `/status` shows how old it is.
+
+## Demo (snapshot mode, live data captured 2026-12-22)
+
+```bash
+curl http://127.0.0.1:8000/status
+# {"status":"ok","mode":"snapshot",
+#  "last_successful_fetch":"2026-12-22T17:05:23Z",
+#  "alerts_stored":5,"alerts_actual":4}
+
+curl "http://127.0.0.1:8000/alerts"                        # count: 4 (Actual only)
+curl "http://127.0.0.1:8000/alerts?include_test=true"      # count: 5 (+ NWS Test alert)
+curl "http://127.0.0.1:8000/alerts?county=Southern%20Baltimore"  # count: 1
+curl "http://127.0.0.1:8000/alerts?county=Baltimore"       # count: 0 (exact match only)
+curl "http://127.0.0.1:8000/alerts?county_code=024510"     # count: 1 (Baltimore city, SAME)
+```
+
+Outage behavior, verified the same day: with NWS pointed at an unreachable
+address, the poller logged `NWS poll failed, keeping last snapshot`, and
+`/alerts`, `/ready`, and `/status` kept returning the previous snapshot
+with its original `last_successful_fetch` timestamp.
 > Docker Compose configuration and a GitHub Actions workflow are included.
 > Kubernetes is planned. PostgreSQL tests on Python 3.11/3.12 and the Docker Compose
 > smoke test passed in [GitHub Actions](https://github.com/BrennenGriffith/weather-pipeline/actions/runs/51115477825).
@@ -170,6 +212,7 @@ tests/
   test_filtering.py        # geocode parsing + county/test filtering
   test_poller.py           # poll success/failure contract (fake repo)
   test_alerts_db_path.py   # /alerts served from the repository
+  test_status.py           # /status in live and snapshot modes
   test_db_integration.py   # real-Postgres tests (needs TEST_DATABASE_URL)
 .github/workflows/ci.yml # Python 3.11/3.12 + PostgreSQL + Compose smoke test
 Dockerfile           # Non-root Python service image

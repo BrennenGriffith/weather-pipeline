@@ -49,6 +49,7 @@ def alert(id, status="Actual", counties=("Montgomery",), ugc=("MDC031",)):
 def test_snapshot_roundtrip_and_filters():
     r = repo()
     r.replace_snapshot([alert("1"), alert("2", status="Test")])
+    assert r.snapshot_counts() == (2, 1)
     # Default: Test excluded. include_test=True: both.
     assert [a.id for a in r.list_alerts()] == ["1"]
     assert {a.id for a in r.list_alerts(include_test=True)} == {"1", "2"}
