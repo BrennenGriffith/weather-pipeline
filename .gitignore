@@ -13,3 +13,7 @@ build/
 /CODEX-HANDOFF.md
 .env.*
 !.env.example
+
+# Local Kubernetes credentials and access configuration.
+/k8s/secret.yaml
+/k8s/.kubeconfig*

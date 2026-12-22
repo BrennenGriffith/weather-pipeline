@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: weather-config
+  namespace: weather-pipeline
+data:
+  POLL_INTERVAL_SECONDS: "300"
+  POLLING_ENABLED: "true"
+  NWS_BASE_URL: "https://api.weather.gov"
+  NWS_USER_AGENT: "weather-pipeline/0.2 (local learning project)"

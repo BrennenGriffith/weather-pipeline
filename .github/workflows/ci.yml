@@ -43,6 +43,10 @@ jobs:
         run: python -m pip install -r requirements-dev.txt
       - name: Run tests
         run: python -m pytest -q
+      - name: Check Kubernetes YAML and shell syntax
+        run: |
+          python -c "from pathlib import Path; import yaml; files=list(Path('k8s').glob('*.yaml')); assert files; [list(yaml.safe_load_all(p.read_text())) for p in files]; print('Kubernetes YAML parsed')"
+          bash -n scripts/k8s-up.sh scripts/k8s-down.sh
 
   compose-smoke:
     runs-on: ubuntu-latest
