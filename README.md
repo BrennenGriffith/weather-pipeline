@@ -9,7 +9,7 @@ parses them, and serves them through a REST API built with FastAPI.
 > filtering.
 > Docker Compose configuration and a GitHub Actions workflow are included.
 > Local Kubernetes (kind) deployment is included. PostgreSQL tests on Python 3.11/3.12 and the Docker Compose
-> smoke test passed in [GitHub Actions](https://github.com/BrennenGriffith/weather-pipeline/actions/runs/51115477825).
+> smoke test passed in [GitHub Actions](https://github.com/BrennenGriffith/weather-pipeline/actions/runs/51128389392).
 
 ## Architecture
 
@@ -317,6 +317,10 @@ tests/
   test_status.py           # /status in live and snapshot modes
   test_db_integration.py   # real-Postgres tests (needs TEST_DATABASE_URL)
 .github/workflows/ci.yml # Python 3.11/3.12 + PostgreSQL + Compose smoke test
+k8s/                 # kind manifests: namespace, config, secret template,
+                     # Postgres StatefulSet, API Deployment + Services
+scripts/             # k8s-up.sh / k8s-down.sh (local kind lifecycle)
+docs/images/         # README screenshots
 Dockerfile           # Non-root Python service image
 compose.yaml         # Local app and PostgreSQL services
 requirements.txt      # runtime dependencies (pinned)
