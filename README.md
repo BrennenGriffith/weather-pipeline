@@ -7,6 +7,9 @@ parses them, and serves them through a REST API built with FastAPI.
 > Current implementation: health, readiness, and status endpoints, live NWS
 > integration, PostgreSQL persistence with periodic polling, and county
 > filtering.
+> Docker Compose configuration and a GitHub Actions workflow are included.
+> Kubernetes is planned. PostgreSQL tests on Python 3.11/3.12 and the Docker Compose
+> smoke test passed in [GitHub Actions](https://github.com/BrennenGriffith/weather-pipeline/actions/runs/51115477825).
 
 ## Architecture
 
@@ -48,9 +51,32 @@ Outage behavior, verified the same day: with NWS pointed at an unreachable
 address, the poller logged `NWS poll failed, keeping last snapshot`, and
 `/alerts`, `/ready`, and `/status` kept returning the previous snapshot
 with its original `last_successful_fetch` timestamp.
-> Docker Compose configuration and a GitHub Actions workflow are included.
-> Kubernetes is planned. PostgreSQL tests on Python 3.11/3.12 and the Docker Compose
-> smoke test passed in [GitHub Actions](https://github.com/BrennenGriffith/weather-pipeline/actions/runs/51115477825).
+
+### Browser screenshots (live mode, captured 2026-12-22)
+
+These screenshots come from a local Windows run without `DATABASE_URL`.
+Port 8001 was used because 8000 was already occupied. Live `/alerts`
+fetches NWS on each request; the captured response contained four Actual
+alerts. Counts and content change over time. The JSON screenshots show
+formatted responses; the alerts image shows the start of the response.
+
+With no stored snapshot, `/status` reports `mode: "live"` and null snapshot
+fields. This differs from the earlier snapshot-mode example above.
+
+<details>
+<summary>Swagger UI — all four endpoints expanded</summary>
+
+![Swagger UI with health, ready, status, and alerts expanded](docs/images/docs-ui.png)
+
+</details>
+
+Live service status:
+
+![Status response in live mode with null snapshot fields](docs/images/status.png)
+
+Live Maryland alerts:
+
+![Beginning of the live alerts response, showing count 4 and a Coastal Flood Watch](docs/images/alerts.png)
 
 ## Quick start with Docker Compose
 
