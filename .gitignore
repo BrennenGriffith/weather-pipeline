@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Private project coordination; never publish these files.
+/PROJECT.md
+/CODEX-HANDOFF.md
+.env.*
+!.env.example
